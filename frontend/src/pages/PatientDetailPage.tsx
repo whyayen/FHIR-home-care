@@ -1,12 +1,46 @@
-import { useParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../api/client'
+import { GENDER_LABELS, getPatient } from '../api/patients'
+import { ErrorMessage } from '../components/ErrorMessage'
 
 export function PatientDetailPage() {
-  const { patientId } = useParams()
+  const { patientId = '' } = useParams()
+
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: ['patient', patientId],
+    queryFn: ({ signal }) => getPatient(patientId, signal),
+  })
 
   return (
     <>
-      <h1 className="text-xl font-semibold">病患 {patientId}</h1>
-      <p className="mt-2 text-slate-600">收案、訪視、量測與趨勢圖會放在這裡。</p>
+      <Link to="/" className="text-sm text-sky-700 underline">
+        ← 回病患清單
+      </Link>
+
+      {isPending ? (
+        <p className="mt-4 text-slate-600">載入中…</p>
+      ) : error ? (
+        error instanceof ApiError && error.status === 404 ? (
+          <p className="mt-4 text-slate-600">找不到這位病患。</p>
+        ) : (
+          <ErrorMessage error={error} onRetry={() => void refetch()} />
+        )
+      ) : (
+        <>
+          <h1 className="mt-3 text-xl font-semibold">{data.name || '（未填姓名）'}</h1>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-md border border-slate-200 bg-white p-4">
+            <dt className="text-slate-600">病歷號</dt>
+            <dd>{data.mrn ?? '—'}</dd>
+            <dt className="text-slate-600">性別</dt>
+            <dd>{data.gender ? GENDER_LABELS[data.gender] : '—'}</dd>
+            <dt className="text-slate-600">出生日期</dt>
+            <dd>{data.birth_date ?? '—'}</dd>
+            <dt className="text-slate-600">FHIR id</dt>
+            <dd>Patient/{data.id}</dd>
+          </dl>
+        </>
+      )}
     </>
   )
 }
