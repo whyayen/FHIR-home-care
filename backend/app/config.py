@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     fhir_base_url: str = "http://localhost:8090/fhir"
     fhir_timeout_seconds: float = 30.0
 
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

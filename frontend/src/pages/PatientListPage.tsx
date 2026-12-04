@@ -1,42 +1,82 @@
 import { useQuery } from '@tanstack/react-query'
 import type { SubmitEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { GENDER_LABELS, PAGE_SIZE, searchPatients } from '../api/patients'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { GENDER_LABELS, PAGE_SIZE, searchPatients, type PatientSearch } from '../api/patients'
 import { ErrorMessage } from '../components/ErrorMessage'
+
+const INPUT_CLASS = 'w-full rounded-md border border-slate-300 bg-white px-3 py-1.5'
+
+const FIELDS = [
+  { key: 'mrn', label: '病歷號', type: 'text', placeholder: '完整病歷號' },
+  { key: 'national_id', label: '身分證字號', type: 'text', placeholder: '完整身分證字號' },
+  { key: 'name', label: '姓名', type: 'text', placeholder: '輸入姓名' },
+  { key: 'birthdate', label: '出生日期', type: 'date', placeholder: undefined },
+] as const
 
 export function PatientListPage() {
   // 搜尋條件放在網址上，重新整理或按上一頁都能保留
   const [searchParams, setSearchParams] = useSearchParams()
-  const name = searchParams.get('name') ?? ''
+  // 身分證字號是敏感資料，改放在 history state，不出現在網址列
+  const location = useLocation()
+  const nationalId = (location.state as { nationalId?: string } | null)?.nationalId ?? ''
+  const search: PatientSearch = {
+    mrn: searchParams.get('mrn') ?? '',
+    national_id: nationalId,
+    name: searchParams.get('name') ?? '',
+    birthdate: searchParams.get('birthdate') ?? '',
+  }
+  const isFiltered = Object.values(search).some(Boolean)
 
   const { data, error, isPending, refetch } = useQuery({
-    queryKey: ['patients', { name }],
-    queryFn: ({ signal }) => searchPatients(name, signal),
+    queryKey: ['patients', search],
+    queryFn: ({ signal }) => searchPatients(search, signal),
   })
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const value = String(new FormData(event.currentTarget).get('name') ?? '').trim()
-    setSearchParams(value ? { name: value } : {})
+    const form = new FormData(event.currentTarget)
+    const next = new URLSearchParams()
+    for (const { key } of FIELDS) {
+      const value = String(form.get(key) ?? '').trim()
+      if (value && key !== 'national_id') next.set(key, value)
+    }
+    const nationalId = String(form.get('national_id') ?? '').trim()
+    setSearchParams(next, { state: { nationalId } })
   }
 
   return (
     <>
       <h1 className="text-xl font-semibold">病患清單</h1>
 
-      <form role="search" className="mt-4 flex gap-2" onSubmit={handleSubmit}>
-        <input
-          key={name}
-          name="name"
-          type="search"
-          aria-label="姓名"
-          placeholder="輸入姓名"
-          defaultValue={name}
-          className="w-full max-w-xs rounded-md border border-slate-300 bg-white px-3 py-1.5"
-        />
-        <button type="submit" className="rounded-md bg-slate-900 px-4 py-1.5 text-white">
-          搜尋
-        </button>
+      {/* 搜尋條件改變時重建表單，讓欄位內容跟著同步 */}
+      <form
+        key={location.key}
+        role="search"
+        className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+        onSubmit={handleSubmit}
+      >
+        {FIELDS.map(({ key, label, type, placeholder }) => (
+          <label key={key} className="text-sm text-slate-600">
+            {label}
+            <input
+              name={key}
+              type={type}
+              placeholder={placeholder}
+              defaultValue={search[key]}
+              className={`mt-1 text-base text-slate-900 ${INPUT_CLASS}`}
+            />
+          </label>
+        ))}
+        <div className="flex items-center gap-3">
+          <button type="submit" className="rounded-md bg-slate-900 px-4 py-1.5 text-white">
+            搜尋
+          </button>
+          {isFiltered && (
+            <Link to="/" className="text-sm text-sky-700 underline">
+              清除
+            </Link>
+          )}
+        </div>
       </form>
 
       {isPending ? (
@@ -45,7 +85,7 @@ export function PatientListPage() {
         <ErrorMessage error={error} onRetry={() => void refetch()} />
       ) : data.length === 0 ? (
         <p className="mt-4 text-slate-600">
-          {name ? `找不到姓名符合「${name}」的病患。` : '目前沒有病患資料。'}
+          {isFiltered ? '找不到符合條件的病患。' : '目前沒有病患資料。'}
         </p>
       ) : (
         <>
@@ -54,6 +94,7 @@ export function PatientListPage() {
               <thead className="border-b border-slate-200 text-sm text-slate-600">
                 <tr>
                   <th className="px-4 py-2 font-medium">病歷號</th>
+                  <th className="px-4 py-2 font-medium">身分證字號</th>
                   <th className="px-4 py-2 font-medium">姓名</th>
                   <th className="px-4 py-2 font-medium">性別</th>
                   <th className="px-4 py-2 font-medium">出生日期</th>
@@ -63,6 +104,7 @@ export function PatientListPage() {
                 {data.map((patient) => (
                   <tr key={patient.id}>
                     <td className="px-4 py-2">{patient.mrn ?? '—'}</td>
+                    <td className="px-4 py-2">{patient.national_id ?? '—'}</td>
                     <td className="px-4 py-2">
                       <Link
                         to={`/patients/${patient.id}`}
@@ -82,7 +124,7 @@ export function PatientListPage() {
           </div>
           {data.length === PAGE_SIZE && (
             <p className="mt-2 text-sm text-slate-600">
-              僅顯示前 {PAGE_SIZE} 筆，請輸入姓名縮小範圍。
+              僅顯示前 {PAGE_SIZE} 筆，請增加搜尋條件縮小範圍。
             </p>
           )}
         </>

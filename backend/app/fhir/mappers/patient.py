@@ -8,6 +8,8 @@ from fhir.resources.R4B.patient import Patient
 from app.schemas.patient import Gender, PatientOut
 
 MRN_SYSTEM = "https://example.org/hoso-care/mrn"
+# 身分證字號，TW Core Patient profile 指定的 system
+NATIONAL_ID_SYSTEM = "http://www.moi.gov.tw"
 
 
 def to_patient_out(resource: dict[str, Any]) -> PatientOut:
@@ -17,17 +19,18 @@ def to_patient_out(resource: dict[str, Any]) -> PatientOut:
 
     return PatientOut(
         id=patient.id,
-        mrn=_find_mrn(patient),
+        mrn=_find_identifier(patient, MRN_SYSTEM),
+        national_id=_find_identifier(patient, NATIONAL_ID_SYSTEM),
         name=_display_name(patient.name or []),
         gender=cast(Gender | None, patient.gender),
         birth_date=str(patient.birthDate) if patient.birthDate else None,
     )
 
 
-def _find_mrn(patient: Patient) -> str | None:
-    # identifier 可能有多筆（身分證號、病歷號…），用 system 分辨
+def _find_identifier(patient: Patient, system: str) -> str | None:
+    # identifier 可能有多筆（身分證號、病歷號），用 system 分辨
     for identifier in patient.identifier or []:
-        if identifier.system == MRN_SYSTEM:
+        if identifier.system == system:
             return identifier.value
     return None
 

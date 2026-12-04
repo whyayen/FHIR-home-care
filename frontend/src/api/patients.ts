@@ -6,6 +6,7 @@ export type Gender = 'male' | 'female' | 'other' | 'unknown'
 export interface Patient {
   id: string
   mrn: string | null
+  national_id: string | null
   name: string
   gender: Gender | null
   birth_date: string | null
@@ -21,9 +22,19 @@ export const GENDER_LABELS: Record<Gender, string> = {
 /** 後端 limit 的預設值，目前還不支援分頁 */
 export const PAGE_SIZE = 20
 
-export function searchPatients(name: string, signal?: AbortSignal) {
+/** 欄位名稱就是後端的 query parameter，空字串代表不篩選 */
+export interface PatientSearch {
+  mrn: string
+  national_id: string
+  name: string
+  birthdate: string
+}
+
+export function searchPatients(search: PatientSearch, signal?: AbortSignal) {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
-  if (name) params.set('name', name)
+  for (const [key, value] of Object.entries(search)) {
+    if (value) params.set(key, value)
+  }
   return api<Patient[]>(`/patients?${params}`, { signal })
 }
 

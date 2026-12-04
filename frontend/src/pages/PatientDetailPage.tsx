@@ -32,6 +32,8 @@ export function PatientDetailPage() {
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-md border border-slate-200 bg-white p-4">
             <dt className="text-slate-600">病歷號</dt>
             <dd>{data.mrn ?? '—'}</dd>
+            <dt className="text-slate-600">身分證字號</dt>
+            <dd>{data.national_id ?? '—'}</dd>
             <dt className="text-slate-600">性別</dt>
             <dd>{data.gender ? GENDER_LABELS[data.gender] : '—'}</dd>
             <dt className="text-slate-600">出生日期</dt>
