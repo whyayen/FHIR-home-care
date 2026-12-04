@@ -38,6 +38,19 @@ export function searchPatients(search: PatientSearch, signal?: AbortSignal) {
   return api<Patient[]>(`/patients?${params}`, { signal })
 }
 
+/** 對應後端的 PatientCreate */
+export interface PatientCreate {
+  mrn: string
+  national_id: string | null
+  name: string
+  gender: Gender
+  birth_date: string
+}
+
+export function createPatient(input: PatientCreate) {
+  return api<Patient>('/patients', { method: 'POST', body: JSON.stringify(input) })
+}
+
 export function getPatient(id: string, signal?: AbortSignal) {
   return api<Patient>(`/patients/${encodeURIComponent(id)}`, { signal })
 }

@@ -9,6 +9,15 @@ export class ApiError extends Error {
   }
 }
 
+function describeError(detail: unknown): string | undefined {
+  if (typeof detail === 'string') return detail
+  // 欄位驗證失敗（422）時，detail 是陣列
+  if (Array.isArray(detail)) {
+    return detail.map((e: { loc: string[]; msg: string }) => `${e.loc.at(-1)}：${e.msg}`).join('；')
+  }
+  return undefined
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('X-Practitioner-Id', loadActor().practitionerId)
@@ -18,8 +27,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     // FastAPI 的錯誤格式是 { "detail": ... }
     const body = await res.json().catch(() => null)
-    const detail = typeof body?.detail === 'string' ? body.detail : res.statusText
-    throw new ApiError(res.status, detail)
+    throw new ApiError(res.status, describeError(body?.detail) ?? res.statusText)
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }

@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -29,6 +30,13 @@ class FhirUnavailableError(FhirError):
     """FHIR server 無法連線或請求逾時"""
 
 
+@dataclass
+class CreateResult:
+    resource: dict[str, Any]
+    # False 表示符合 If-None-Exist 條件的資料已存在，沒有新增
+    created: bool
+
+
 class FhirClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
@@ -41,22 +49,48 @@ class FhirClient:
     async def search(
         self, resource_type: str, params: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        """回傳 searchset Bundle"""
         return await self._request("GET", f"/{resource_type}", params=params)
 
-    async def create(self, resource_type: str, resource: dict[str, Any]) -> dict[str, Any]:
-        """新增資源，回傳 server 儲存後的版本（含 id 與 meta）。"""
-        return await self._request(
+    async def create(
+        self,
+        resource_type: str,
+        resource: dict[str, Any],
+        if_none_exist: str | None = None,
+    ) -> CreateResult:
+        """新增資料，if_none_exist 是搜尋條件字串，已存在就不新增"""
+
+        headers = {
+            "Content-Type": "application/fhir+json",
+            "Prefer": "return=representation",
+        }
+
+        if if_none_exist:
+            headers["If-None-Exist"] = if_none_exist
+
+        response = await self._send("POST", f"/{resource_type}", json=resource, headers=headers)
+        return CreateResult(resource=response.json(), created=response.status_code == 201)
+
+    async def validate(self, resource_type: str, resource: dict[str, Any]) -> list[str]:
+        """依 meta.profile 驗證資源，回傳錯誤訊息，空 list 表示通過"""
+        # 即使驗證不通過，$validate 仍回 200，要看 OperationOutcome 的 severity
+        outcome = await self._request(
             "POST",
-            f"/{resource_type}",
+            f"/{resource_type}/$validate",
             json=resource,
-            headers={
-                "Content-Type": "application/fhir+json",
-                "Prefer": "return=representation",
-            },
+            headers={"Content-Type": "application/fhir+json"},
         )
 
+        return [
+            issue.get("diagnostics", "未提供錯誤內容")
+            for issue in outcome.get("issue", [])
+            if issue.get("severity") in ("error", "fatal")
+        ]
+
     async def _request(self, method: str, url: str, **kwargs: Any) -> dict[str, Any]:
+        response = await self._send(method, url, **kwargs)
+        return response.json()
+
+    async def _send(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         try:
             response = await self._http.request(method, url, **kwargs)
         except httpx.RequestError as exc:
@@ -64,7 +98,7 @@ class FhirClient:
 
         if response.is_error:
             raise _to_error(response)
-        return response.json()
+        return response
 
 
 def _to_error(response: httpx.Response) -> FhirError:

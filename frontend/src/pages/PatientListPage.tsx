@@ -3,6 +3,7 @@ import type { SubmitEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { GENDER_LABELS, PAGE_SIZE, searchPatients, type PatientSearch } from '../api/patients'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { useRole } from '../role/context'
 
 const INPUT_CLASS = 'w-full rounded-md border border-slate-300 bg-white px-3 py-1.5'
 
@@ -14,6 +15,7 @@ const FIELDS = [
 ] as const
 
 export function PatientListPage() {
+  const { actor } = useRole()
   // 搜尋條件放在網址上，重新整理或按上一頁都能保留
   const [searchParams, setSearchParams] = useSearchParams()
   // 身分證字號是敏感資料，改放在 history state，不出現在網址列
@@ -46,7 +48,14 @@ export function PatientListPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">病患清單</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">病患清單</h1>
+        {actor.role === 'admin' && (
+          <Link to="/patients/new" className="rounded-md bg-slate-900 px-4 py-1.5 text-white">
+            新增病患
+          </Link>
+        )}
+      </div>
 
       {/* 搜尋條件改變時重建表單，讓欄位內容跟著同步 */}
       <form
