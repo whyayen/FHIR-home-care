@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.fhir.client import FhirError, FhirNotFoundError, FhirUnavailableError
 from app.lifespan import lifespan
-from app.routers import health
+from app.routers import health, patients
 
 logger = logging.getLogger(__name__)
 
@@ -37,5 +37,6 @@ async def handle_fhir_error(request: Request, exc: FhirError) -> JSONResponse:
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
+api_router.include_router(patients.router)
 
 app.include_router(api_router)
