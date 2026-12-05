@@ -19,10 +19,13 @@ class PatientOut(BaseModel):
     name: str
     gender: Gender | None = None
     birth_date: str | None = None
+    # FHIR 的 meta.versionId，更新時放在 If-Match
+    version: str
 
 
-class PatientCreate(BaseModel):
-    mrn: Mrn
+class PatientUpdate(BaseModel):
+    """可以修改的欄位。整份取代：沒帶 national_id 代表移除"""
+
     national_id: NationalId | None = None
     name: PersonName
     gender: Gender
@@ -34,3 +37,8 @@ class PatientCreate(BaseModel):
         if value > date.today():
             raise ValueError("出生日期不能晚於今天")
         return value
+
+
+class PatientCreate(PatientUpdate):
+    # 病歷號建立後不能修改
+    mrn: Mrn

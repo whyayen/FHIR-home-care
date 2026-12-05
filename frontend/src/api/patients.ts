@@ -10,6 +10,8 @@ export interface Patient {
   name: string
   gender: Gender | null
   birth_date: string | null
+  /** 更新時放在 If-Match，用來發現別人是否已經改過 */
+  version: string
 }
 
 export const GENDER_LABELS: Record<Gender, string> = {
@@ -38,13 +40,17 @@ export function searchPatients(search: PatientSearch, signal?: AbortSignal) {
   return api<Patient[]>(`/patients?${params}`, { signal })
 }
 
-/** 對應後端的 PatientCreate */
-export interface PatientCreate {
-  mrn: string
+/** 對應後端的 PatientUpdate */
+export interface PatientUpdate {
   national_id: string | null
   name: string
   gender: Gender
   birth_date: string
+}
+
+/** 對應後端的 PatientCreate */
+export interface PatientCreate extends PatientUpdate {
+  mrn: string
 }
 
 export function createPatient(input: PatientCreate) {
@@ -53,4 +59,12 @@ export function createPatient(input: PatientCreate) {
 
 export function getPatient(id: string, signal?: AbortSignal) {
   return api<Patient>(`/patients/${encodeURIComponent(id)}`, { signal })
+}
+
+export function updatePatient(id: string, version: string, input: PatientUpdate) {
+  return api<Patient>(`/patients/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'If-Match': `W/"${version}"` },
+    body: JSON.stringify(input),
+  })
 }

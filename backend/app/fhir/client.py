@@ -46,18 +46,32 @@ class FhirClient:
         return await self._request("GET", f"/{resource_type}/{resource_id}")
 
     async def update(
-        self, resource_type: str, resource_id: str, resource: dict[str, Any]
+        self,
+        resource_type: str,
+        resource_id: str,
+        resource: dict[str, Any],
+        if_match: str | None = None,
     ) -> dict[str, Any]:
-        """以 PUT 取代整份資料，指定的 id 不存在時 HAPI 會直接建立"""
+        """以 PUT 取代整份資料，指定的 id 不存在時 HAPI 會直接建立
+
+        if_match 帶版本號，HAPI 上的目前版本不同就拒絕更新
+        """
+
         _check_id(resource_id)
+
+        headers = {
+            "Content-Type": "application/fhir+json",
+            "Prefer": "return=representation",
+        }
+
+        if if_match:
+            headers["If-Match"] = f'W/"{if_match}"'
+
         return await self._request(
             "PUT",
             f"/{resource_type}/{resource_id}",
             json={**resource, "id": resource_id},
-            headers={
-                "Content-Type": "application/fhir+json",
-                "Prefer": "return=representation",
-            },
+            headers=headers,
         )
 
     async def search(

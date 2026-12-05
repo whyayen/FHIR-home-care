@@ -29,7 +29,15 @@ export function PatientDetailPage() {
         )
       ) : (
         <>
-          <h1 className="mt-3 text-xl font-semibold">{data.name || '（未填姓名）'}</h1>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <h1 className="text-xl font-semibold">{data.name || '（未填姓名）'}</h1>
+            <Link
+              to={`/patients/${data.id}/edit`}
+              className="rounded-md border border-slate-300 bg-white px-4 py-1.5"
+            >
+              編輯
+            </Link>
+          </div>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-md border border-slate-200 bg-white p-4">
             <dt className="text-slate-600">病歷號</dt>
             <dd>{data.mrn ?? '—'}</dd>
