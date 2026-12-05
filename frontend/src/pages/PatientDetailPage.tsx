@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { GENDER_LABELS, getPatient } from '../api/patients'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { VitalsSection } from '../components/VitalsSection'
 
 export function PatientDetailPage() {
   const { patientId = '' } = useParams()
@@ -41,6 +42,7 @@ export function PatientDetailPage() {
             <dt className="text-slate-600">FHIR id</dt>
             <dd>Patient/{data.id}</dd>
           </dl>
+          <VitalsSection patientId={data.id} />
         </>
       )}
     </>

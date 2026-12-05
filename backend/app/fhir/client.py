@@ -84,6 +84,19 @@ class FhirClient:
         response = await self._send("POST", f"/{resource_type}", json=resource, headers=headers)
         return CreateResult(resource=response.json(), created=response.status_code == 201)
 
+    async def transaction(self, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """以 transaction Bundle 寫入，全部成功或全部失敗。回傳順序和送出的 entry 相同"""
+        bundle = await self._request(
+            "POST",
+            "",
+            json={"resourceType": "Bundle", "type": "transaction", "entry": entries},
+            headers={
+                "Content-Type": "application/fhir+json",
+                "Prefer": "return=representation",
+            },
+        )
+        return bundle.get("entry", [])
+
     async def validate(self, resource_type: str, resource: dict[str, Any]) -> list[str]:
         """依 meta.profile 驗證資源，回傳錯誤訊息，空 list 表示通過"""
         # 即使驗證不通過，$validate 仍回 200，要看 OperationOutcome 的 severity
