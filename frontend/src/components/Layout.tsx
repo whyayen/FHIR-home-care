@@ -11,7 +11,7 @@ export function Layout() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="font-semibold">
-            在宅照護
+            居家照護
           </Link>
           <div className="flex items-center gap-3">
             <BackendStatus />

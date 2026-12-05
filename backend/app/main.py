@@ -9,7 +9,7 @@ from app.routers import health, observations, patients
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="在宅照護 API", lifespan=lifespan)
+app = FastAPI(title="居家照護 API", lifespan=lifespan)
 
 
 @app.exception_handler(FhirError)
