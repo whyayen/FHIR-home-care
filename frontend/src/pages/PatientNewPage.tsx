@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { createPatient, GENDER_LABELS, type Gender, type PatientCreate } from '../api/patients'
-import { useRole } from '../role/context'
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-base text-slate-900'
@@ -11,7 +10,6 @@ const INPUT_CLASS =
 const TODAY = new Date().toLocaleDateString('sv-SE')
 
 export function PatientNewPage() {
-  const { actor } = useRole()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -36,11 +34,6 @@ export function PatientNewPage() {
       birth_date: text('birth_date'),
     }
     mutation.mutate(input)
-  }
-
-  // 只是畫面上的限制，後端還沒有權限檢查
-  if (actor.role !== 'admin') {
-    return <p className="text-slate-600">只有管理員可以建立病患資料，請從右上角切換角色。</p>
   }
 
   return (

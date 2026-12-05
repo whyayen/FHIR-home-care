@@ -2,8 +2,9 @@ from datetime import date
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.auth import require_role
 from app.fhir.client import FhirError
 from app.fhir.mappers.patient import (
     MRN_SYSTEM,
@@ -11,11 +12,14 @@ from app.fhir.mappers.patient import (
     to_fhir_patient,
     to_patient_out,
 )
+from app.fhir.mappers.practitioner import ALL_ROLES
 from app.fhir.search import token
 from app.lifespan import FhirClientDep
 from app.schemas.patient import PatientCreate, PatientOut
 
-router = APIRouter(prefix="/patients", tags=["patients"])
+router = APIRouter(
+    prefix="/patients", tags=["patients"], dependencies=[Depends(require_role(*ALL_ROLES))]
+)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -28,7 +32,6 @@ async def create_patient(data: PatientCreate, fhir: FhirClientDep) -> PatientOut
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"TW Core 驗證失敗：{'；'.join(errors)}"
         )
 
-    # 注意：身分證字號是先查再建，不是原子操作，同時送出兩筆仍可能重複
     if data.national_id:
         bundle = await fhir.search(
             "Patient", {"identifier": token(NATIONAL_ID_SYSTEM, data.national_id)}

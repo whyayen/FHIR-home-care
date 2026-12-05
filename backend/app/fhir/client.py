@@ -42,9 +42,23 @@ class FhirClient:
         self._http = http
 
     async def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
-        if not _ID_PATTERN.fullmatch(resource_id) or resource_id in {".", ".."}:
-            raise FhirNotFoundError(f"不合法的 id：{resource_id!r}", status_code=404)
+        _check_id(resource_id)
         return await self._request("GET", f"/{resource_type}/{resource_id}")
+
+    async def update(
+        self, resource_type: str, resource_id: str, resource: dict[str, Any]
+    ) -> dict[str, Any]:
+        """以 PUT 取代整份資料，指定的 id 不存在時 HAPI 會直接建立"""
+        _check_id(resource_id)
+        return await self._request(
+            "PUT",
+            f"/{resource_type}/{resource_id}",
+            json={**resource, "id": resource_id},
+            headers={
+                "Content-Type": "application/fhir+json",
+                "Prefer": "return=representation",
+            },
+        )
 
     async def search(
         self, resource_type: str, params: dict[str, Any] | None = None
@@ -99,6 +113,12 @@ class FhirClient:
         if response.is_error:
             raise _to_error(response)
         return response
+
+
+def _check_id(resource_id: str) -> None:
+    """id 會組進網址，不合格式的一律視為找不到"""
+    if not _ID_PATTERN.fullmatch(resource_id) or resource_id in {".", ".."}:
+        raise FhirNotFoundError(f"不合法的 id：{resource_id!r}", status_code=404)
 
 
 def _to_error(response: httpx.Response) -> FhirError:
