@@ -1,6 +1,7 @@
 """FHIR Observation（生命徵象）與 API 格式之間的轉換"""
 
 from typing import Any
+from uuid import UUID
 
 from fhir.resources.R4B.observation import Observation
 
@@ -26,6 +27,11 @@ _KIND_BY_CODE: dict[str, VitalKind] = {
 }
 
 
+def observation_identifier(patient_id: str, request_id: UUID, kind: VitalKind) -> str:
+    """帶病患 id，不同病患即使用了相同的 request_id 也不會互相比對到"""
+    return f"{patient_id}:{request_id}:{kind}"
+
+
 def to_fhir_observations(
     data: VitalsCreate, patient_id: str, practitioner_id: str
 ) -> list[tuple[str, dict[str, Any]]]:
@@ -33,7 +39,7 @@ def to_fhir_observations(
     results: list[tuple[str, dict[str, Any]]] = []
 
     def add(kind: VitalKind, profile: str, codes: list[tuple[str, str]], **content: Any) -> None:
-        identifier = f"{data.request_id}:{kind}"
+        identifier = observation_identifier(patient_id, data.request_id, kind)
         resource = {
             "resourceType": "Observation",
             "meta": {"profile": [f"{_PROFILE_BASE}{profile}-twcore"]},
@@ -133,6 +139,21 @@ def to_observation_out(resource: dict[str, Any]) -> ObservationOut | None:
         diastolic=diastolic,
         performer_id=performer_id,
     )
+
+
+def same_content(saved: list[dict[str, Any]], sent: list[dict[str, Any]]) -> bool:
+    """已存的資料和這次送出的內容是否相同（項目、時間、數值、量測者）"""
+    return _contents(saved) == _contents(sent)
+
+
+def _contents(resources: list[dict[str, Any]]) -> dict[VitalKind, dict[str, Any]]:
+    contents: dict[VitalKind, dict[str, Any]] = {}
+    for resource in resources:
+        # 還沒寫入的資料沒有 id，補一個假的，比對時也會排除
+        output = to_observation_out({"id": "new", **resource})
+        if output is not None:
+            contents[output.kind] = output.model_dump(exclude={"id"})
+    return contents
 
 
 def _loinc(code: str, display: str) -> dict[str, str]:
