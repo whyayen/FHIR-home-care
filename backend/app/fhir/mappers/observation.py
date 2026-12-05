@@ -52,6 +52,8 @@ def to_fhir_observations(
             "performer": [{"reference": f"Practitioner/{practitioner_id}"}],
             **content,
         }
+        if data.encounter_id:
+            resource["encounter"] = {"reference": f"Encounter/{data.encounter_id}"}
         results.append((identifier, resource))
 
     if data.heart_rate is not None:
@@ -129,6 +131,10 @@ def to_observation_out(resource: dict[str, Any]) -> ObservationOut | None:
     if observation.performer and observation.performer[0].reference:
         performer_id = observation.performer[0].reference.removeprefix("Practitioner/")
 
+    encounter_id = None
+    if observation.encounter and observation.encounter.reference:
+        encounter_id = observation.encounter.reference.removeprefix("Encounter/")
+
     return ObservationOut(
         id=observation.id,
         kind=kind,
@@ -138,11 +144,12 @@ def to_observation_out(resource: dict[str, Any]) -> ObservationOut | None:
         systolic=systolic,
         diastolic=diastolic,
         performer_id=performer_id,
+        encounter_id=encounter_id,
     )
 
 
 def same_content(saved: list[dict[str, Any]], sent: list[dict[str, Any]]) -> bool:
-    """已存的資料和這次送出的內容是否相同（項目、時間、數值、量測者）"""
+    """已存的資料和這次送出的內容是否相同（項目、時間、數值、量測者、訪視）"""
     return _contents(saved) == _contents(sent)
 
 

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { formatTime, listVitals, VITAL_LABELS, VITALS_LIMIT, type VitalKind } from '../api/vitals'
+import { useVisits } from '../api/useVisits'
+import { listVitals, VITAL_LABELS, VITALS_LIMIT, type VitalKind } from '../api/vitals'
 import { useRole } from '../role/context'
 import { ACTORS } from '../role/roles'
+import { formatTime } from '../time'
 import { ErrorMessage } from './ErrorMessage'
 import { VitalsChart } from './VitalsChart'
 import { VitalsForm } from './VitalsForm'
@@ -18,7 +20,7 @@ export function VitalsSection({ patientId }: { patientId: string }) {
       {canView ? (
         // 換病患時重建表單，避免帶到上一位的輸入內容
         <div key={patientId} className="grid gap-4">
-          <VitalsForm patientId={patientId} />
+          <ActiveVisitForm patientId={patientId} />
           <VitalsHistory patientId={patientId} />
         </div>
       ) : (
@@ -28,7 +30,23 @@ export function VitalsSection({ patientId }: { patientId: string }) {
   )
 }
 
+function ActiveVisitForm({ patientId }: { patientId: string }) {
+  const { data, error, refetch } = useVisits(patientId)
+
+  return (
+    <>
+      {error && <ErrorMessage error={error} onRetry={() => void refetch()} />}
+      <VitalsForm
+        patientId={patientId}
+        activeVisit={data?.find((v) => v.status === 'in-progress')}
+        disabled={!data}
+      />
+    </>
+  )
+}
+
 function VitalsHistory({ patientId }: { patientId: string }) {
+  const visits = useVisits(patientId).data
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['vitals', patientId],
     queryFn: ({ signal }) => listVitals(patientId, signal),
@@ -55,6 +73,7 @@ function VitalsHistory({ patientId }: { patientId: string }) {
               <th className="px-4 py-2 font-medium">項目</th>
               <th className="px-4 py-2 font-medium">數值</th>
               <th className="px-4 py-2 font-medium">量測者</th>
+              <th className="px-4 py-2 font-medium">訪視</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -67,6 +86,9 @@ function VitalsHistory({ patientId }: { patientId: string }) {
                 </td>
                 <td className="px-4 py-2">
                   {ACTORS.find((a) => a.practitionerId === r.performer_id)?.label ?? '—'}
+                </td>
+                <td className="px-4 py-2">
+                  {visits?.find((v) => v.id === r.encounter_id)?.reason ?? '—'}
                 </td>
               </tr>
             ))}

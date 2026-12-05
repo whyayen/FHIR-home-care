@@ -12,11 +12,13 @@ export interface VitalRecord {
   systolic: number | null
   diastolic: number | null
   performer_id: string | null
+  encounter_id: string | null
 }
 
 /** 對應後端的 VitalsCreate */
 export interface VitalsCreate {
   request_id: string
+  encounter_id: string | null
   effective: string
   heart_rate: number | null
   systolic: number | null
@@ -43,14 +45,4 @@ export function listVitals(patientId: string, signal?: AbortSignal) {
 
 export function createVitals(patientId: string, input: VitalsCreate) {
   return api<VitalRecord[]>(path(patientId), { method: 'POST', body: JSON.stringify(input) })
-}
-
-export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString('zh-TW', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
 }

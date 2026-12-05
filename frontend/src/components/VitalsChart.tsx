@@ -8,7 +8,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { formatTime, VITAL_LABELS, type VitalKind, type VitalRecord } from '../api/vitals'
+import { VITAL_LABELS, type VitalKind, type VitalRecord } from '../api/vitals'
+import { formatTime } from '../time'
 
 const SINGLE = [{ key: 'value', color: '#0369a1' }] as const
 const BLOOD_PRESSURE = [

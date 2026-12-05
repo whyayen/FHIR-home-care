@@ -15,6 +15,7 @@ from app.fhir.mappers.observation import (
 )
 from app.fhir.search import token
 from app.lifespan import FhirClientDep
+from app.routers.encounters import read_patient_encounter
 from app.schemas.observation import ObservationOut, VitalKind, VitalsCreate
 
 # 臨床資料只開放給醫師和護理師
@@ -49,6 +50,11 @@ async def create_observations(
             raise _request_id_reused()
         response.status_code = status.HTTP_200_OK
         return _to_outputs(existing)
+
+    if data.encounter_id:
+        encounter = await read_patient_encounter(fhir, patient_id, data.encounter_id)
+        if encounter.get("status") != "in-progress":
+            raise HTTPException(status.HTTP_409_CONFLICT, "只能在進行中的訪視記錄量測")
 
     results = await asyncio.gather(*(fhir.validate("Observation", resource) for resource in sent))
     errors = [message for messages in results for message in messages]

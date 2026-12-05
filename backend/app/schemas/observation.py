@@ -12,6 +12,8 @@ class VitalsCreate(BaseModel):
 
     # 前端產生的識別碼，重送同一份表單時沿用，idempotency，避免網路連線不穩重送的問題
     request_id: UUID
+    # 在訪視中量測時帶上
+    encounter_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9\-.]{1,64}$")
     # 必須帶時區
     effective: AwareDatetime
     heart_rate: int | None = Field(default=None, ge=20, le=300)
@@ -51,3 +53,4 @@ class ObservationOut(BaseModel):
     systolic: float | None = None
     diastolic: float | None = None
     performer_id: str | None = None
+    encounter_id: str | None = None

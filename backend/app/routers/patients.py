@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 
 from app.auth import require_role
+from app.etag import etag, require_match, update_if_unchanged
 from app.fhir.client import FhirError
 from app.fhir.mappers.patient import (
     MRN_SYSTEM,
@@ -62,7 +63,7 @@ async def create_patient(data: PatientCreate, fhir: FhirClientDep) -> PatientOut
 @router.get("/{patient_id}")
 async def read_patient(patient_id: str, fhir: FhirClientDep, response: Response) -> PatientOut:
     patient = to_patient_out(await fhir.read("Patient", patient_id))
-    response.headers["ETag"] = _etag(patient.version)
+    response.headers["ETag"] = etag(patient.version)
     return patient
 
 
@@ -74,16 +75,9 @@ async def update_patient(
     response: Response,
     if_match: Annotated[str | None, Header()] = None,
 ) -> PatientOut:
-    if not if_match:
-        raise HTTPException(status.HTTP_428_PRECONDITION_REQUIRED, "缺少 If-Match")
-
-    stale = HTTPException(
-        status.HTTP_412_PRECONDITION_FAILED, "資料已被其他人修改，請載入最新資料後再試"
-    )
     current = await fhir.read("Patient", patient_id)
     before = to_patient_out(current)
-    if if_match != _etag(before.version):
-        raise stale
+    require_match(if_match, before.version)
 
     resource = apply_patient_update(current, data)
     errors = await fhir.validate("Patient", resource)
@@ -100,16 +94,11 @@ async def update_patient(
         if any(entry["resource"]["id"] != patient_id for entry in bundle.get("entry", [])):
             raise HTTPException(status.HTTP_409_CONFLICT, "身分證字號已存在")
 
-    try:
-        # 上面比對版本後仍可能有人搶先寫入，由 HAPI 用 If-Match 做最後把關
-        saved = await fhir.update("Patient", patient_id, resource, if_match=before.version)
-    except FhirError as exc:
-        if exc.status_code in (status.HTTP_409_CONFLICT, status.HTTP_412_PRECONDITION_FAILED):
-            raise stale from exc
-        raise
+    # 上面比對版本後仍可能有人搶先寫入，由 HAPI 用 If-Match 做最後把關
+    saved = await update_if_unchanged(fhir, "Patient", patient_id, resource, before.version)
 
     patient = to_patient_out(saved)
-    response.headers["ETag"] = _etag(patient.version)
+    response.headers["ETag"] = etag(patient.version)
     return patient
 
 
@@ -145,8 +134,3 @@ async def search_patients(
     entries = bundle.get("entry", [])
 
     return [to_patient_out(entry["resource"]) for entry in entries]
-
-
-def _etag(version: str) -> str:
-    # FHIR 用 weak ETag 表示版本
-    return f'W/"{version}"'
