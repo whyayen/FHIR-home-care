@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { GENDER_LABELS, getPatient } from '../api/patients'
+import { EpisodesSection } from '../components/EpisodesSection'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { VisitsSection } from '../components/VisitsSection'
 import { VitalsSection } from '../components/VitalsSection'
@@ -51,6 +52,7 @@ export function PatientDetailPage() {
             <dt className="text-slate-600">FHIR id</dt>
             <dd>Patient/{data.id}</dd>
           </dl>
+          <EpisodesSection patientId={data.id} />
           <VisitsSection patientId={data.id} />
           <VitalsSection patientId={data.id} />
         </>

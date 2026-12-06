@@ -18,6 +18,7 @@ from app.fhir.mappers.encounter import (
 from app.fhir.mappers.practitioner import ALL_ROLES
 from app.fhir.search import token
 from app.lifespan import FhirClientDep
+from app.routers.episodes import find_active_episode
 from app.schemas.encounter import EncounterCreate, EncounterOut, EncounterStatusUpdate
 
 LIST_LIMIT = 50
@@ -45,7 +46,8 @@ async def create_encounter(
     patient_id: str, data: EncounterCreate, fhir: FhirClientDep, response: Response
 ) -> EncounterOut:
     await fhir.read("Patient", patient_id)
-    resource = to_fhir_encounter(data, patient_id)
+    episode = await find_active_episode(fhir, patient_id)
+    resource = to_fhir_encounter(data, patient_id, episode["id"] if episode else None)
     await _validate(fhir, resource)
 
     identifier = encounter_identifier(patient_id, data.request_id)

@@ -13,14 +13,12 @@ TWCORE_ENCOUNTER_PROFILE = (
     "https://twcore.mohw.gov.tw/ig/twcore/StructureDefinition/Encounter-twcore"
 )
 
-# HH = home health，居家照護
 _HOME_HEALTH = {
     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
     "code": "HH",
     "display": "home health",
 }
 
-# 目前狀態可以改成哪些狀態
 TRANSITIONS: dict[str, set[str]] = {
     "planned": {"in-progress", "cancelled"},
     "in-progress": {"finished"},
@@ -31,8 +29,10 @@ def encounter_identifier(patient_id: str, request_id: UUID) -> str:
     return f"{patient_id}:{request_id}"
 
 
-def to_fhir_encounter(data: EncounterCreate, patient_id: str) -> dict[str, Any]:
-    return {
+def to_fhir_encounter(
+    data: EncounterCreate, patient_id: str, episode_id: str | None = None
+) -> dict[str, Any]:
+    resource: dict[str, Any] = {
         "resourceType": "Encounter",
         "meta": {"profile": [TWCORE_ENCOUNTER_PROFILE]},
         "identifier": [
@@ -47,6 +47,10 @@ def to_fhir_encounter(data: EncounterCreate, patient_id: str) -> dict[str, Any]:
         "period": {"start": _format(data.scheduled)},
         "reasonCode": [{"text": data.reason}],
     }
+
+    if episode_id:
+        resource["episodeOfCare"] = [{"reference": f"EpisodeOfCare/{episode_id}"}]
+    return resource
 
 
 def apply_status(
